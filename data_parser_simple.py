@@ -32,7 +32,8 @@ for orig_path in orig_files:
 df = pd.DataFrame(rows)
 
 print(f"Loaded {len(df)} pairs (IDs 1 to {df['ID'].max()}).")
-choice = input("Enter ID (e.g. 50), range (e.g. 1010-1030), or 'all': ").strip().lower()
+choice = input("Enter ID (e.g. 50), range"
+               " (e.g. 1010-1030), or 'all': ").strip().lower()
 
 if choice == "all":
     subset = df
@@ -43,4 +44,5 @@ else:
     target = int(choice)
     subset = df[df["ID"] == target]
 
-print("\n" + subset[["Original_File", "Suspect_File", "Plagiarized"]].to_string(index=False))
+print("\n" + subset[["Original_File",
+                     "Suspect_File", "Plagiarized"]].to_string(index=False))
