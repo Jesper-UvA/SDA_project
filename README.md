@@ -10,3 +10,4 @@ SDA project about plagiarism
 7. Implement semantic method (including research on which one etc.)
 8. Check false positives (subquestion 3)
 9. Test speed (subquestion 4)
+10. Make slides
