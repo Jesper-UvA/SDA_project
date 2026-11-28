@@ -2,7 +2,7 @@
 SDA project about plagiarism
 
 1. Parser - Done
-2. General function to get Ngrams/ Find libraries
+2. General function to get Ngrams/ Find libraries - Done
 3. Implement cosine similarity
 4. Test Ngrams (part of both, continue testing)
 5. Compare files to find baseline similarity in the same language (subquestion 1)
