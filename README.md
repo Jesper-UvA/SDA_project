@@ -11,3 +11,20 @@ SDA project about plagiarism
 8. Check false positives (subquestion 3)
 9. Test speed (subquestion 4)
 10. Make slides
+
+## Research questions to be answered
+Research question: How do different plagiarism detection methods compare to a cosine similarity baseline in terms of accuracy and runtime on the Webis-CPC-11 dataset?
+<br>
+
+Subquestion 1: What is the similarity between texts written in the same language?
+<br>
+
+Subquestion 2: At what size ngrams do lexical methods perform the most accurately?
+<br>
+
+Subquestion 3: Do lexical methods (only looking at words) miss more reworded paraphrases, while semantic methods (looking at the meaning of the words as well) create more false positives on texts about the same topic?
+<br>
+
+Subquestion 4: How much slower are semantic models than simpler methods like cosine similarity?
+<br>
+
