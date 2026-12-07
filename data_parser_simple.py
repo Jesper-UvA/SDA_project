@@ -23,7 +23,7 @@ for orig_path in orig_files:
     para_path = base + "-paraphrase.txt"
     meta_path = base + "-metadata.txt"
 
-    plagiarized = "No"
+    paraphrase_accepted = "No"
     work_time = None
 
     if os.path.exists(meta_path):
@@ -31,7 +31,7 @@ for orig_path in orig_files:
             meta_content = f.read()
 
         if "Paraphrase: Yes" in meta_content:
-            plagiarized = "Yes"
+            paraphrase_accepted = "Yes"
 
         match = re.search(r"WorkTimeInSeconds\s*:\s*([0-9]+(?:\.[0-9]+)?)",
                           meta_content)
@@ -43,7 +43,7 @@ for orig_path in orig_files:
         "ID": pair_id,
         "Original_File": os.path.basename(orig_path),
         "Paraphrased_File": os.path.basename(para_path),
-        "Plagiarized": plagiarized,
+        "ParaphraseAccepted": paraphrase_accepted,
         "WorkTimeInSeconds": work_time,
     })
 
@@ -73,6 +73,6 @@ else:
 print("\n" + subset[[
     "Original_File",
     "Paraphrased_File",
-    "Plagiarized",
+    "ParaphraseAccepted",
     "WorkTimeInSeconds"
 ]].to_string(index=False))
