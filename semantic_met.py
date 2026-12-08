@@ -3,12 +3,13 @@
 # run "hf download BAAI/bge-m3 --exclude "onnx/*" --exclude "imgs/*""
 # to download model
 
-import pandas as pd
 import os
+import pandas as pd
 from sentence_transformers import SentenceTransformer
-from time import perf_counter
 
 data_dir = "Webis-CPC-11"
+batch_size = 8
+output_csv = "semantic_similarities.csv"
 
 # Collect all original files
 orig_files = []
@@ -36,19 +37,7 @@ for orig_path in orig_files:
 
 df = pd.DataFrame(rows)
 
-model = SentenceTransformer(
-    "BAAI/bge-m3",
-    local_files_only=True,
-    trust_remote_code=False,
-    similarity_fn_name="cosine"
-)
-
 print(f"Loaded {len(df)} pairs (IDs 1 to {df['ID'].max()}).")
-
-mode = input("Enter mode ('(b)aseline' or '(p)lagiarism'): ").strip().lower()
-
-if mode not in {"b", "p"}:
-    raise SystemExit("Invalid mode. Please enter 'baseline' or 'plagiarism'.")
 
 choice = input("Enter ID (e.g. 50),"
                " range (e.g. 1010-1030), or 'all': ").strip().lower()
@@ -61,6 +50,16 @@ elif "-" in choice:
 else:
     target = int(choice)
     subset = df[df["ID"] == target].copy()
+# subset = df[(df["ID"] >= 1) & (df["ID"] <= 40)].copy()
+if subset.empty:
+    raise SystemExit("No matching rows to evaluate or plot.")
+
+model = SentenceTransformer(
+    "BAAI/bge-m3",
+    local_files_only=True,
+    trust_remote_code=False,
+    similarity_fn_name="cosine"
+)
 
 
 def read_text(path: str) -> str:
@@ -68,84 +67,84 @@ def read_text(path: str) -> str:
         return f.read().strip().lower()
 
 
-# Build lookup for baseline comparisons (unrelated original files)
-all_orig_paths = df["Original_Path"].tolist()
-all_orig_names = df["Original_File"].tolist()
-id_to_pos = {row_id: idx for idx, row_id in enumerate(df["ID"])}
+# Pre-load non-empty texts for selected subset pairs
+valid_pairs = []
+texts1 = []
+texts2 = []
 
-# Pre-load texts for selected subset pairs
-pair_records = []
 for _, row in subset.iterrows():
     orig_text = read_text(row["Original_Path"])
+    para_text = read_text(row["Paraphrased_Path"])
 
-    if mode == "p":
-        target_path = row["Paraphrased_Path"]
-        target_name = row["Paraphrased_File"]
-    else:
-        pos = id_to_pos[row["ID"]]
-        next_pos = (pos + 1) % len(all_orig_paths)
-        target_path = all_orig_paths[next_pos]
-        target_name = all_orig_names[next_pos]
+    # Check for empty documents
+    if not orig_text.strip() or not para_text.strip():
+        print("======================")
+        print("Pair ID:", row["ID"])
+        print("Empty document. Skipping pair.")
+        continue
 
-    target_text = read_text(target_path)
-    pair_records.append({
+    valid_pairs.append({
         "ID": row["ID"],
         "Original_File": row["Original_File"],
-        "Compared_With": target_name,
-        "orig_text": orig_text,
-        "target_text": target_text,
+        "Paraphrased_File": row["Paraphrased_File"],
     })
+    texts1.append(orig_text)
+    texts2.append(para_text)
 
-if not pair_records:
-    raise SystemExit("No matching rows to evaluate or plot.")
+if not valid_pairs:
+    raise SystemExit("No non-empty pairs to evaluate.")
+
 
 print("Maximum model token length:", model.max_seq_length)
 print("Embedding dimensions:", model.get_embedding_dimension())
 print("Similarity metric:", model.similarity_fn_name)
 
 
-def encode_texts(text1, text2):
-    embeddings1 = model.encode(text1)
-    embeddings2 = model.encode(text2)
-    return embeddings1, embeddings2
+embeddings1 = model.encode(
+    texts1,
+    batch_size=batch_size,
+    normalize_embeddings=True,
+    show_progress_bar=len(texts1) > batch_size,
+)
+embeddings2 = model.encode(
+    texts2,
+    batch_size=batch_size,
+    normalize_embeddings=True,
+    show_progress_bar=len(texts2) > batch_size,
+)
 
 
-def produce_similarities(embeddings1, embeddings2):
-    similarities = model.similarity(embeddings1, embeddings2)
-    return similarities
+similarities = (embeddings1 * embeddings2).sum(axis=1)
 
 
-for pair in pair_records:
+results = []
+for pair, score in zip(valid_pairs, similarities):
+    score_val = float(score)
+    results.append({
+        "ID": pair["ID"],
+        "Original_File": pair["Original_File"],
+        "Paraphrased_File": pair["Paraphrased_File"],
+        "Semantic_Similarity": score_val,
+    })
+
     print("======================")
     print("Pair ID:", pair["ID"])
     print("Original:", pair["Original_File"])
-    print("Compared with:", pair["Compared_With"])
+    print("Paraphrase:", pair["Paraphrased_File"])
+    print(f"Semantic similarity: {score_val:.4f}")
 
-    text1 = pair["orig_text"]
-    text2 = pair["target_text"]
+new_df = pd.DataFrame(results)
 
-    # Check for empty documents
-    if not text1.strip() or not text2.strip():
-        print("Empty document. Skipping pair.")
-        continue
+if os.path.exists(output_csv):
+    existing_df = pd.read_csv(output_csv)
+    combined_df = pd.concat([existing_df, new_df], ignore_index=True)
+    # Keep the newest score if the same ID is re-evaluated
+    combined_df = combined_df.drop_duplicates(subset=["ID"], keep="last")
+    combined_df = combined_df.sort_values("ID").reset_index(drop=True)
+else:
+    combined_df = new_df.sort_values("ID").reset_index(drop=True)
 
-    # Encode entire documents
-    embeddings1, embeddings2 = encode_texts(text1, text2)
-
-    # Calculate semantic similarity
-    similarities = produce_similarities(embeddings1, embeddings2)
-
-    # Print similarity score
-    print(f"Semantic similarity: {similarities.item():.4f}")
-
-    start_time = perf_counter()
-
-    embeddings1, embeddings2 = encode_texts(text1, text2)
-    similarities = produce_similarities(embeddings1, embeddings2)
-    score = similarities.item()
-
-    end_time = perf_counter()
-    runtime = end_time - start_time
-
-    print(f"Semantic similarity: {score:.4f}")
-    print(f"Runtime: {runtime:.4f} seconds")
+combined_df.to_csv(output_csv, index=False)
+print("======================")
+print(f"Updated '{output_csv}' ({len(results)} processed;"
+      f" {len(combined_df)} total rows).")
