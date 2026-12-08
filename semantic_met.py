@@ -1,5 +1,7 @@
-# Using this as a staring point: https://medium.com/@merobi/evaluating-semantic-text-similarity-using-sbert-and-nltk-18f08e51566d
-# run "hf download BAAI/bge-m3 --exclude "onnx/*" --exclude "imgs/*"" to download model
+# Using this as a staring point:
+# https://medium.com/@merobi/evaluating-semantic-text-similarity-using-sbert-and-nltk-18f08e51566d
+# run "hf download BAAI/bge-m3 --exclude "onnx/*" --exclude "imgs/*""
+# to download model
 
 import pandas as pd
 import os
@@ -60,9 +62,11 @@ else:
     target = int(choice)
     subset = df[df["ID"] == target].copy()
 
+
 def read_text(path: str) -> str:
     with open(path, "r", encoding="utf-8", errors="ignore") as f:
         return f.read().strip().lower()
+
 
 # Build lookup for baseline comparisons (unrelated original files)
 all_orig_paths = df["Original_Path"].tolist()
@@ -99,14 +103,17 @@ print("Maximum model token length:", model.max_seq_length)
 print("Embedding dimensions:", model.get_embedding_dimension())
 print("Similarity metric:", model.similarity_fn_name)
 
+
 def encode_texts(text1, text2):
     embeddings1 = model.encode(text1)
     embeddings2 = model.encode(text2)
     return embeddings1, embeddings2
 
+
 def produce_similarities(embeddings1, embeddings2):
     similarities = model.similarity(embeddings1, embeddings2)
     return similarities
+
 
 for pair in pair_records:
     print("======================")

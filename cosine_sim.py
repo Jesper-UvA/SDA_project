@@ -2,7 +2,8 @@ import os
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
-from ngram import NGram
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.metrics.pairwise import paired_cosine_distances
 
 matplotlib.use("Agg")
 
@@ -67,7 +68,7 @@ for part in n_input.split(","):
         n_values.append(val)
 
 if not n_values:
-    raise SystemExit("Please enter at least ]"
+    raise SystemExit("Please enter at least "
                      "one valid n-gram size (e.g. 3 or 2,3,4,5).")
 
 
@@ -107,13 +108,37 @@ for _, row in subset.iterrows():
 if not pair_records:
     raise SystemExit("No matching rows to evaluate or plot.")
 
-# Compute similarities for each requested n-gram size
+
+def cosine_sim_pairs(
+        orig_texts: list[str],
+        target_texts: list[str],
+        n: int) -> list[float]:
+    vectorizer = CountVectorizer(analyzer="char",
+                                 ngram_range=(n, n),
+                                 lowercase=False)
+    vectorizer.fit(orig_texts + target_texts)
+
+    orig_vecs = vectorizer.transform(orig_texts)
+    target_vecs = vectorizer.transform(target_texts)
+
+    scores = []
+    for i in range(len(orig_texts)):
+        if orig_vecs[i].nnz == 0 or target_vecs[i].nnz == 0:
+            scores.append(0.0)
+        else:
+            dist = float(paired_cosine_distances(orig_vecs[i],
+                                                 target_vecs[i])[0])
+            sim = max(0.0, min(1.0, 1.0 - dist))
+            scores.append(round(sim, 4))
+    return scores
+
+
+orig_list = [rec["orig_text"] for rec in pair_records]
+target_list = [rec["target_text"] for rec in pair_records]
+
 scores_by_n = {}
 for n in n_values:
-    scores_by_n[n] = [
-        round(NGram.compare(rec["orig_text"], rec["target_text"], N=n), 4)
-        for rec in pair_records
-    ]
+    scores_by_n[n] = cosine_sim_pairs(orig_list, target_list, n)
 
 table_df = pd.DataFrame({
     "ID": [rec["ID"] for rec in pair_records],
