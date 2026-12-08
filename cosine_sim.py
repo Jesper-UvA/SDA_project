@@ -5,14 +5,8 @@ from collections import Counter
 from similarity_pipeline import run
 
 
-def char_ngrams(text: str, n: int, pad_char: str = "$") -> Counter:
-    """Count the character n-grams of a text.
-
-    The text is padded with n-1 pad characters on both sides (same as the
-    ngram library), so the first and last characters also get full n-grams.
-    """
-    padded = pad_char * (n - 1) + text + pad_char * (n - 1)
-    return Counter(padded[i:i + n] for i in range(len(padded) - n + 1))
+def char_ngrams(text: str, n: int) -> Counter:
+    return Counter(text[i:i + n] for i in range(len(text) - n + 1))
 
 
 def cosine_similarity(text_a: str, text_b: str, n: int) -> float:
