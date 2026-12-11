@@ -28,3 +28,13 @@ Subquestion 3: Do lexical methods (only looking at words) miss more reworded par
 Subquestion 4: How much slower are semantic models than simpler methods like cosine similarity?
 <br>
 
+
+We use baseline ngram size n=3, the baseline value we got is 0.55
+
+we also filtered the results of the paraphrased comparison on zero's and ones since this means the texts were exactly the same or the paraphrase was empty, meaning those values were not within the scope of our reseach and would skew the other data.
+
+with n = 3 the mean is 0.848, the minimum is 0.010 and the maximum was 0.999. The time it took was just below 11 seconds
+
+Cosine similarity between paraphrased texts took 4m42s
+
+Semantic original files, mean = 0.459, min = 0.155, max 0.995

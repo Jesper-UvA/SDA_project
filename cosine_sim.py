@@ -1,6 +1,6 @@
 import os
 import matplotlib
-import matplotlib.pyplot as plt
+# import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.metrics.pairwise import paired_cosine_distances
@@ -41,6 +41,7 @@ mode = input("Enter mode ('baseline' or 'plagiarism'): ").strip().lower()
 
 if mode not in {"baseline", "plagiarism"}:
     raise SystemExit("Invalid mode. Please enter 'baseline' or 'plagiarism'.")
+# mode = "plagiarism"
 
 choice = input("Enter ID (e.g. 50),"
                " range (e.g. 1010-1030), or 'all': ").strip().lower()
@@ -53,8 +54,10 @@ elif "-" in choice:
 else:
     target = int(choice)
     subset = df[df["ID"] == target].copy()
+# subset = df.copy()
 
 n_input = input("Enter n-gram size(s) (e.g. 3 or 2,3,4,5): ").strip()
+
 
 n_values = []
 for part in n_input.split(","):
@@ -70,6 +73,7 @@ for part in n_input.split(","):
 if not n_values:
     raise SystemExit("Please enter at least "
                      "one valid n-gram size (e.g. 3 or 2,3,4,5).")
+# n_values = [3]
 
 
 def read_text(path: str) -> str:
@@ -148,110 +152,153 @@ table_df = pd.DataFrame({
 for n in n_values:
     table_df[f"Sim_N{n}"] = scores_by_n[n]
 
+if mode == "plagiarism":
+    sim_columns = [f"Sim_N{n}" for n in n_values]
+    table_df = table_df.loc[
+        ~table_df[sim_columns].isin([0.0, 1.0]).any(axis=1)
+    ].reset_index(drop=True)
+
 print(f"\nMode: {mode} | Rows: {len(table_df)} | N values: {n_values}")
 print(table_df.to_string(index=False))
 
 print("\nSummary by N:")
 summary_rows = []
 for n in n_values:
-    s = pd.Series(scores_by_n[n], dtype=float)
+    s = pd.Series(table_df[f"Sim_N{n}"], dtype=float)
     summary_rows.append({
         "N": n,
-        "Mean": round(float(s.mean()), 4),
-        "Min": round(float(s.min()), 4),
-        "Max": round(float(s.max()), 4),
+        "Mean": round(float(s.mean()), 4) if not s.empty else None,
+        "Min": round(float(s.min()), 4) if not s.empty else None,
+        "Max": round(float(s.max()), 4) if not s.empty else None,
     })
+
+
 summary_df = pd.DataFrame(summary_rows)
 print(summary_df.to_string(index=False))
 
-best_row = summary_df.loc[summary_df["Mean"].idxmax()]
-print(f"\nHighest mean similarity:"
-      f" N={int(best_row['N'])} (mean={best_row['Mean']:.4f})")
-
-# Plot results across one or multiple N values
-if len(n_values) == 1:
-    n = n_values[0]
-    vals = scores_by_n[n]
-    mean_score = float(pd.Series(vals, dtype=float).mean())
-    ids = table_df["ID"]
-
-    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
-
-    axes[0].scatter(ids, vals, color="#1b9e77", alpha=0.8, s=36)
-    axes[0].axhline(mean_score, color="#333333",
-                    linestyle="--", linewidth=1.2,
-                    label=f"Mean ({mean_score:.3f})")
-    axes[0].set_title(f"Cosine Similarity by ID"
-                      f" (N={n}, {mode.capitalize()} Mode)")
-    axes[0].set_xlabel("Document Pair ID")
-    axes[0].set_ylabel(f"Cosine Similarity (N={n})")
-    axes[0].set_ylim(0, 1.05)
-    axes[0].grid(True, linestyle=":", alpha=0.5)
-    axes[0].legend()
-
-    axes[1].hist(vals, bins=20, color="#386cb0", edgecolor="white", alpha=0.85)
-    axes[1].axvline(mean_score, color="#d95f02",
-                    linestyle="--", linewidth=1.5,
-                    label=f"Mean ({mean_score:.3f})")
-    axes[1].set_title(f"Similarity Distribution "
-                      f"(N={n}, {mode.capitalize()} Mode)")
-    axes[1].set_xlabel(f"Cosine Similarity (N={n})")
-    axes[1].set_ylabel("Number of Pairs")
-    axes[1].set_xlim(0, 1.05)
-    axes[1].grid(True, linestyle=":", alpha=0.5)
-    axes[1].legend()
-
-    n_tag = f"N{n}"
+valid_means = summary_df["Mean"].dropna()
+if not valid_means.empty:
+    best_row = summary_df.loc[valid_means.idxmax()]
+    print(f"\nHighest mean similarity:"
+          f" N={int(best_row['N'])} (mean={best_row['Mean']:.4f})")
 else:
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.2))
+    print("\nNo similarities remain after filtering.")
 
-    # Left: Mean similarity per N
-    means = [
-        float(pd.Series(scores_by_n[n], dtype=float).mean()) for n in n_values
-    ]
+# Save and merge results into CSV
+n_tag = (
+    f"N{n_values[0]}"
+    if len(n_values) == 1
+    else "N_" + "_".join(str(n) for n in n_values)
+)
+output_csv = os.path.abspath(f"{mode}_results_{n_tag}.csv")
 
-    labels = [f"N={n}" for n in n_values]
-    bars = axes[0].bar(labels, means, color="#386cb0",
-                       edgecolor="white", alpha=0.9)
-    for bar, m in zip(bars, means):
-        axes[0].text(
-            bar.get_x() + bar.get_width() / 2,
-            m + 0.02,
-            f"{m:.3f}",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-        )
-    axes[0].set_title(f"Mean Cosine Similarity by "
-                      f"N ({mode.capitalize()} Mode)")
-    axes[0].set_xlabel("Character N-Gram Size")
-    axes[0].set_ylabel("Mean Cosine Similarity")
-    axes[0].set_ylim(0, 1.08)
-    axes[0].grid(True, axis="y", linestyle=":", alpha=0.5)
+if os.path.exists(output_csv):
+    existing_df = pd.read_csv(output_csv)
+    combined_df = pd.concat([existing_df, table_df], ignore_index=True)
+    # Keep the newest score if the same ID is re-evaluated
+    combined_df = combined_df.drop_duplicates(subset=["ID"], keep="last")
+    combined_df = combined_df.sort_values("ID").reset_index(drop=True)
+else:
+    combined_df = table_df.reset_index(drop=True)
 
-    # Right: Similarity curves across document IDs for each N
-    for n in n_values:
-        mean_n = float(pd.Series(scores_by_n[n], dtype=float).mean())
-        axes[1].plot(
-            table_df["ID"],
-            scores_by_n[n],
-            marker="o" if len(table_df) <= 30 else None,
-            markersize=4,
-            linewidth=1.3,
-            alpha=0.85,
-            label=f"N={n} (mean={mean_n:.3f})",
-        )
-    axes[1].set_title(f"Similarity Across IDs by N ({mode.capitalize()} Mode)")
-    axes[1].set_xlabel("Document Pair ID")
-    axes[1].set_ylabel("Cosine Similarity")
-    axes[1].set_ylim(0, 1.05)
-    axes[1].grid(True, linestyle=":", alpha=0.5)
-    axes[1].legend()
+if mode == "plagiarism":
+    sim_columns = [f"Sim_N{n}" for n in n_values if f"Sim_N{n}" in combined_df]
+    if sim_columns:
+        combined_df = combined_df.loc[
+            ~combined_df[sim_columns].isin([0.0, 1.0]).any(axis=1)
+        ].reset_index(drop=True)
 
-    n_tag = "N_" + "_".join(str(n) for n in n_values)
+combined_df.to_csv(output_csv, index=False)
+print("======================")
+print(
+    f"Updated '{output_csv}' ({len(table_df)} processed; "
+    f"{len(combined_df)} total rows)."
+)
 
-plt.tight_layout()
-output_plot = os.path.abspath(f"cosine_similarity_{mode}_{n_tag}.png")
-plt.savefig(output_plot, dpi=150)
-plt.close(fig)
-print(f"Saved plot to '{output_plot}'.")
+# # Plot results across one or multiple N values
+# if len(n_values) == 1:
+#     n = n_values[0]
+#     vals = scores_by_n[n]
+#     mean_score = float(pd.Series(vals, dtype=float).mean())
+#     ids = table_df["ID"]
+
+#     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+#     axes[0].scatter(ids, vals, color="#1b9e77", alpha=0.8, s=36)
+#     axes[0].axhline(mean_score, color="#333333",
+#                     linestyle="--", linewidth=1.2,
+#                     label=f"Mean ({mean_score:.3f})")
+#     axes[0].set_title(f"Cosine Similarity by ID"
+#                       f" (N={n}, {mode.capitalize()} Mode)")
+#     axes[0].set_xlabel("Document Pair ID")
+#     axes[0].set_ylabel(f"Cosine Similarity (N={n})")
+#     axes[0].set_ylim(0, 1.05)
+#     axes[0].grid(True, linestyle=":", alpha=0.5)
+#     axes[0].legend()
+
+#     axes[1].hist(vals, bins=20, color="#386cb0", edgecolor="white", alpha=0.85)
+#     axes[1].axvline(mean_score, color="#d95f02",
+#                     linestyle="--", linewidth=1.5,
+#                     label=f"Mean ({mean_score:.3f})")
+#     axes[1].set_title(f"Similarity Distribution "
+#                       f"(N={n}, {mode.capitalize()} Mode)")
+#     axes[1].set_xlabel(f"Cosine Similarity (N={n})")
+#     axes[1].set_ylabel("Number of Pairs")
+#     axes[1].set_xlim(0, 1.05)
+#     axes[1].grid(True, linestyle=":", alpha=0.5)
+#     axes[1].legend()
+
+#     n_tag = f"N{n}"
+# else:
+#     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.2))
+
+#     # Left: Mean similarity per N
+#     means = [
+#         float(pd.Series(scores_by_n[n], dtype=float).mean()) for n in n_values
+#     ]
+
+#     labels = [f"N={n}" for n in n_values]
+#     bars = axes[0].bar(labels, means, color="#386cb0",
+#                        edgecolor="white", alpha=0.9)
+#     for bar, m in zip(bars, means):
+#         axes[0].text(
+#             bar.get_x() + bar.get_width() / 2,
+#             m + 0.02,
+#             f"{m:.3f}",
+#             ha="center",
+#             va="bottom",
+#             fontsize=9,
+#         )
+#     axes[0].set_title(f"Mean Cosine Similarity by "
+#                       f"N ({mode.capitalize()} Mode)")
+#     axes[0].set_xlabel("Character N-Gram Size")
+#     axes[0].set_ylabel("Mean Cosine Similarity")
+#     axes[0].set_ylim(0, 1.08)
+#     axes[0].grid(True, axis="y", linestyle=":", alpha=0.5)
+
+#     # Right: Similarity curves across document IDs for each N
+#     for n in n_values:
+#         mean_n = float(pd.Series(scores_by_n[n], dtype=float).mean())
+#         axes[1].plot(
+#             table_df["ID"],
+#             scores_by_n[n],
+#             marker="o" if len(table_df) <= 30 else None,
+#             markersize=4,
+#             linewidth=1.3,
+#             alpha=0.85,
+#             label=f"N={n} (mean={mean_n:.3f})",
+#         )
+#     axes[1].set_title(f"Similarity Across IDs by N ({mode.capitalize()} Mode)")
+#     axes[1].set_xlabel("Document Pair ID")
+#     axes[1].set_ylabel("Cosine Similarity")
+#     axes[1].set_ylim(0, 1.05)
+#     axes[1].grid(True, linestyle=":", alpha=0.5)
+#     axes[1].legend()
+
+#     n_tag = "N_" + "_".join(str(n) for n in n_values)
+
+# plt.tight_layout()
+# output_plot = os.path.abspath(f"cosine_similarity_{mode}_{n_tag}.png")
+# plt.savefig(output_plot, dpi=150)
+# plt.close(fig)
+# print(f"Saved plot to '{output_plot}'.")

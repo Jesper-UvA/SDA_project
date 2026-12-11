@@ -50,7 +50,9 @@ elif "-" in choice:
 else:
     target = int(choice)
     subset = df[df["ID"] == target].copy()
-# subset = df[(df["ID"] >= 1) & (df["ID"] <= 40)].copy()
+
+# subset = df.copy()
+
 if subset.empty:
     raise SystemExit("No matching rows to evaluate or plot.")
 
