@@ -28,3 +28,6 @@ Subquestion 3: Do lexical methods (only looking at words) miss more reworded par
 Subquestion 4: How much slower are semantic models than simpler methods like cosine similarity?
 <br>
 
+
+We use baseline ngram size n=3, the baseline value we got is 0.55
+
