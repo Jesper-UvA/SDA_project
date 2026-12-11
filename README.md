@@ -36,3 +36,5 @@ we also filtered the results of the paraphrased comparison on zero's and ones si
 with n = 3 the mean is 0.848, the minimum is 0.010 and the maximum was 0.999. The time it took was just below 11 seconds
 
 Cosine similarity between paraphrased texts took 4m42s
+
+Semantic original files, mean = 0.459, min = 0.155, max 0.995
